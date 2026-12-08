@@ -34,8 +34,18 @@
           <p>Menú, precios, agotados, corte de caja y pedidos de pan.</p>
         </a>
       </div>
-      <p class="nota-proto"><b>Prototipo.</b> Los datos se guardan en este equipo. Para probar abre la Comandera rápida y los Pedidos en dos pestañas o ventanas del mismo navegador: se sincronizan solas. Los precios son de ejemplo. PIN del barista: <b>1234</b> · contraseña de administración: <b>villa</b>.</p>
+      <p class="nota-proto" id="nota-online" hidden><b>Conectada a Supabase.</b> Cada tablet inicia sesión con la cuenta de administrador. El PIN del barista se crea en cada tablet la primera vez que se voltea al cliente.</p>
+      <p class="nota-proto" id="nota-demo" hidden><b>Modo demostración.</b> Los datos se guardan en este equipo y los precios son de ejemplo. Abre la Comandera rápida y los Pedidos en dos pestañas: se sincronizan solas. PIN de prueba: <b>1234</b> · contraseña de prueba: <b>villa</b>.</p>
     </div>
   </main>
+  <script src="config.js"></script>
+  <script>
+    // Las claves de prueba solo se muestran en modo demostración (sin Supabase o con ?demo).
+    (function () {
+      var demo = !(window.VR_CONFIG && window.VR_CONFIG.url) || /[?&]demo\b/.test(location.search);
+      document.getElementById(demo ? 'nota-demo' : 'nota-online').hidden = false;
+      if (demo) document.querySelectorAll('a.puerta').forEach(function (a) { a.href += '?demo'; });
+    })();
+  </script>
 </body>
 </html>

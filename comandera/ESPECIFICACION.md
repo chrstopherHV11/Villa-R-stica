@@ -198,3 +198,14 @@ Las tarjetas verdes se confundían con el fondo. Ahora el fondo sigue verde oliv
 - **Cobrar:** efectivo con cambio, o tarjeta con la pantalla Tap. Solo guarda el pago.
 - **Aceptar y cobrar** en los pedidos nuevos: cobra, acepta y manda la confirmación, que dice "ya está pagado".
 - La Tablet 1 sigue sin poder rechazar, entregar, retirar ni cancelar pedidos de pan.
+
+## 17. Revisión 8 · Sin claves de fábrica
+
+- **Con Supabase no hay PIN ni contraseña de fábrica.**
+  - Cada tablet **crea su PIN del barista** (se escribe dos veces) la primera vez que se voltea al cliente.
+  - Se cambia en la Comandera rápida, en **Ventas de hoy → Cambiar PIN de esta tablet**, pidiendo antes el PIN actual.
+  - El PIN se guarda **solo en esa tablet** (localStorage), no en Supabase.
+  - Las tablets que ya tenían guardado el PIN de fábrica tienen que crear uno propio.
+- **La administración** se abre solo con la cuenta de administrador de Supabase. La contraseña "villa" existe únicamente en modo demostración.
+- **La portada (`index.html`)** muestra las claves de prueba solo en modo demostración.
+- **Sigue guardado por dispositivo:** el menú, los precios y los agotados que se editan en Administración. Pasarlos a Supabase es la migración 04, pendiente.

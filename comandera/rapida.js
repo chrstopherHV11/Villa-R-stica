@@ -37,7 +37,11 @@
     $('sub').textContent = on ? 'Haz tu pedido' : 'Comandera rápida';
     render();
   }
-  $('modo-cliente').onclick = () => { setKiosco(true); VR.toast('Listo: voltea la tablet hacia el cliente'); };
+  // Antes de voltear la tablet tiene que existir un PIN para poder regresar.
+  $('modo-cliente').onclick = () => {
+    const voltear = () => { setKiosco(true); VR.toast('Listo: voltea la tablet hacia el cliente'); };
+    if (VR.S.settings.pin) voltear(); else VR.crearPin(voltear);
+  };
   $('soy-barista').onclick = () => VR.pin('Salir del modo cliente', () => setKiosco(false));
 
   function render() { if (area === 'cafe') renderCafe(); else renderPan(); }
@@ -238,8 +242,14 @@
     const m = VR.modal(`<h2 class="m-title">Ventas de hoy</h2>
       <p class="hint">Si hubo un error: cancela la venta, devuelve el dinero y vuelve a capturarla. Las cancelaciones quedan registradas en el corte.</p>
       ${vs.length ? `<table class="tabla"><thead><tr><th>Hora</th><th>Pedido</th><th>Pago</th><th class="num">Total</th><th></th></tr></thead><tbody>${vs.map(fila).join('')}</tbody></table>` : '<p class="empty">Todavía no hay ventas cobradas hoy.</p>'}
-      <div class="m-actions"><button class="btn ghost" data-close>Cerrar</button></div>`, { wide: true });
+      <div class="m-actions"><button class="btn ghost" data-cambiar-pin>${VR.S.settings.pin ? 'Cambiar PIN de esta tablet' : 'Crear PIN de esta tablet'}</button><button class="btn ghost" data-close>Cerrar</button></div>`, { wide: true });
     m.el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-cambiar-pin]')) {
+        m.close();
+        if (VR.S.settings.pin) VR.pin('PIN actual', () => VR.crearPin(null, 'Nuevo PIN'));
+        else VR.crearPin();
+        return;
+      }
       const b = e.target.closest('[data-cancel]');
       if (!b) return;
       const [a, id] = b.dataset.cancel.split(':');

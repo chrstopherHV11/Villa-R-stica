@@ -172,20 +172,13 @@
   function ajustes() {
     $('vista').innerHTML = `<div class="ped-head"><h1>Ajustes</h1></div>
       <div class="grid2">
-        <form class="card box" id="f-pin" style="display:grid;gap:12px;align-content:start"><h2>PIN del barista</h2>
-          <p class="hint">Sirve para salir del modo cliente y para cobrar cuando la tablet está volteada.</p>
-          <input type="text" id="pin" inputmode="numeric" maxlength="4" pattern="\\d{4}" value="${esc(VR.S.settings.pin)}" required>
-          <button class="btn" type="submit">Guardar PIN</button></form>
+        <div class="card box" style="display:grid;gap:12px;align-content:start"><h2>PIN del barista</h2>
+          <p class="hint">Cada tablet tiene su propio PIN, que se guarda solo en ese dispositivo. Sirve para salir del modo cliente y para cobrar con la tablet volteada.</p>
+          <p class="hint">Se crea la primera vez que se voltea la tablet al cliente y se cambia en la Comandera rápida, en <b>Ventas de hoy → Cambiar PIN de esta tablet</b>.</p></div>
         <div class="card box" style="display:grid;gap:12px;align-content:start"><h2>Datos de prueba</h2>
           <p class="hint">Borra todos los pedidos y ventas de este equipo y vuelve a los precios de ejemplo.</p>
           <button class="btn danger" id="reset">Restablecer prototipo</button></div>
       </div>`;
-    $('f-pin').onsubmit = (e) => {
-      e.preventDefault();
-      const p = $('pin').value;
-      if (!/^\d{4}$/.test(p)) { VR.toast('El PIN debe tener 4 dígitos'); return; }
-      VR.S.settings.pin = p; VR.save(); VR.toast('PIN guardado');
-    };
     $('reset').onclick = () => VR.confirmar('¿Borrar todos los pedidos, ventas y precios de este equipo?', 'Borrar todo', () => { VR.reset(); VR.toast('Prototipo restablecido'); render(); }, true);
   }
 

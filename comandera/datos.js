@@ -41,7 +41,9 @@ const VR = (() => {
   };
 
   const clone = (x) => JSON.parse(JSON.stringify(x));
-  const fresh = () => ({ catalog: clone(DEMO_CATALOG), cafe: [], pan: [], seq: {}, settings: { pin: '1234', adminPass: 'villa' } });
+  // PIN y contraseña de fábrica solo en modo demostración. Con Supabase no hay PIN conocido:
+  // cada tablet crea el suyo la primera vez, y la administración exige la cuenta de administrador.
+  const fresh = () => ({ catalog: clone(DEMO_CATALOG), cafe: [], pan: [], seq: {}, settings: { pin: ONLINE ? '' : '1234', adminPass: ONLINE ? '' : 'villa' } });
 
   // ---------- Estado y sincronización ----------
   let S;
@@ -50,6 +52,9 @@ const VR = (() => {
     const f = fresh();
     S.catalog = S.catalog || f.catalog; S.cafe = S.cafe || []; S.pan = S.pan || [];
     S.seq = S.seq || {}; S.settings = Object.assign(f.settings, S.settings);
+    // Tablets que ya tenían guardado el PIN de fábrica: se les pide crear uno propio.
+    if (ONLINE && !S.settings.pinPropio) S.settings.pin = '';
+    if (ONLINE) S.settings.adminPass = '';
   }
   load();
 
@@ -314,22 +319,48 @@ const VR = (() => {
   }
 
   // PIN de 4 dígitos del barista
-  function pin(titulo, cb) {
+  // Teclado de 4 dígitos. alCompletar(v, m, reiniciar) decide qué hacer con lo tecleado.
+  function teclado(titulo, texto, alCompletar) {
     let v = '';
-    const m = modal(`<h2 class="m-title">${titulo || 'PIN del barista'}</h2>
+    const m = modal(`<h2 class="m-title">${titulo}</h2>${texto ? `<p class="hint pin-texto">${texto}</p>` : ''}
       <div class="pin-dots">${'<span></span>'.repeat(4)}</div>
       <div class="pin-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-n="${n}">${n}</button>`).join('')}<button data-close class="muted-key">Salir</button><button data-n="0">0</button><button data-del class="muted-key">⌫</button></div>`);
     const dots = m.el.querySelectorAll('.pin-dots span');
     const paint = () => dots.forEach((d, i) => d.classList.toggle('on', i < v.length));
+    const reiniciar = (sacudir) => {
+      const box = m.el.querySelector('.pin-dots');
+      if (sacudir) box.classList.add('shake');
+      setTimeout(() => { v = ''; paint(); box.classList.remove('shake'); }, sacudir ? 450 : 0);
+    };
     m.el.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
-      if (b.dataset.n) v += b.dataset.n; else if (b.hasAttribute('data-del')) v = v.slice(0, -1);
+      if (b.dataset.n && v.length < 4) v += b.dataset.n; else if (b.hasAttribute('data-del')) v = v.slice(0, -1);
       paint();
-      if (v.length === 4) {
-        if (v === S.settings.pin) { m.close(); cb(); }
-        else { m.el.querySelector('.pin-dots').classList.add('shake'); setTimeout(() => { v = ''; paint(); m.el.querySelector('.pin-dots').classList.remove('shake'); }, 450); }
-      }
+      if (v.length === 4) alCompletar(v, m, reiniciar);
+    });
+    return m;
+  }
+
+  // Crear (o cambiar) el PIN de esta tablet: se escribe dos veces.
+  function crearPin(cb, titulo) {
+    teclado(titulo || 'Crea el PIN del barista', 'Cuatro dígitos. Se guarda solo en esta tablet y sirve para salir del modo cliente y para cobrar.', (v, m) => {
+      m.close();
+      teclado('Repite el PIN', '', (v2, m2, reiniciar) => {
+        if (v2 !== v) { toast('No coinciden. Intenta de nuevo.'); reiniciar(true); return; }
+        m2.close();
+        S.settings.pin = v; S.settings.pinPropio = true; save();
+        toast('PIN guardado en esta tablet');
+        if (cb) cb();
+      });
+    });
+  }
+
+  // PIN del barista. Si esta tablet todavía no tiene uno, primero lo crea.
+  function pin(titulo, cb) {
+    if (!S.settings.pin) { crearPin(cb); return; }
+    teclado(titulo || 'PIN del barista', '', (v, m, reiniciar) => {
+      if (v === S.settings.pin) { m.close(); cb(); } else reiniciar(true);
     });
   }
 
@@ -536,7 +567,7 @@ const VR = (() => {
     allowsNoMilk, hasTemp, coffeeUnit, coffeeDesc, coffeePhrase, coffeeLine, sum,
     breadLineTotal, breadTotals, breadLines, fechasValidas, docenas, ZONAS,
     wa, MSG, sound, audio, audioReady,
-    toast, modal, confirmar, pin, cobro, cobroTap, cup, breadArt, coffeeBuilder, areaTabs,
+    toast, modal, confirmar, pin, crearPin, cobro, cobroTap, cup, breadArt, coffeeBuilder, areaTabs,
     demoCafe, demoPan,
   };
 })();
