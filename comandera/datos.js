@@ -195,11 +195,24 @@ const VR = (() => {
         <div class="wa-burbuja correo">${esc(text)}</div>
         <div class="m-actions"><button class="btn ghost" data-close>Cerrar</button>${email ? `<a class="btn" href="mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(text)}" data-close>Escribir correo</a>` : ''}</div>`);
     }
-    const url = 'https://wa.me/' + d + '?text=' + encodeURIComponent(text);
+    const t = encodeURIComponent(text);
+    // Celular/tablet: wa.me abre la app. Computadora: wa.me muestra "Descargar WhatsApp" aunque la
+    // app esté instalada, así que se usa whatsapp:// (WhatsApp de escritorio) sin pestaña nueva,
+    // con WhatsApp Web como respaldo. Mismo criterio que la página (VR_waUrl en js/catalogo.js).
+    const enlace = esMovil()
+      ? `<a class="btn wa" href="https://wa.me/${d}?text=${t}" target="_blank" rel="noopener" data-close>Enviar por WhatsApp</a>`
+      : `<a class="btn wa" href="whatsapp://send?phone=${d}&text=${t}" data-close>Enviar por WhatsApp</a>`;
+    const respaldo = esMovil() ? ''
+      : `<p class="wa-respaldo"><a href="https://web.whatsapp.com/send?phone=${d}&text=${t}" target="_blank" rel="noopener" data-close>¿No se abrió? Usar WhatsApp Web</a></p>`;
     return modal(`<h2 class="m-title">Mensaje por WhatsApp</h2>
       <p class="hint">Para ${esc(tel)}</p>
       <div class="wa-burbuja">${esc(text)}</div>
-      <div class="m-actions"><button class="btn ghost" data-close>Ahora no</button><a class="btn wa" href="${url}" target="_blank" rel="noopener" data-close>Enviar por WhatsApp</a></div>`);
+      <div class="m-actions"><button class="btn ghost" data-close>Ahora no</button>${enlace}</div>${respaldo}`);
+  }
+  // Celulares y tablets (incluido el iPad, que se presenta como Macintosh con pantalla táctil).
+  function esMovil() {
+    const ua = navigator.userAgent || '';
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   }
   const first = (n) => String(n || '').trim().split(/\s+/)[0] || '';
   const MSG = {

@@ -210,7 +210,7 @@
       <p class="m-text">${esc(o.cliente)} · ${VR.fechaLarga(o.fecha)} · ${o.entrega === 'entrega' ? 'Entrega en ' + esc(o.ciudad) : 'Pick up'}</p>
       <p class="hint">Ya aparece en la tablet de Pedidos. Envía la confirmación:</p>
       <div class="m-actions"><button class="btn ghost" data-close>Ahora no</button><button class="btn wa" data-wa>Enviar por WhatsApp</button></div>`);
-    m.el.querySelector('[data-wa]').onclick = () => { VR.wa(o.tel, VR.MSG.pan(o)); m.close(); };
+    m.el.querySelector('[data-wa]').onclick = () => { VR.wa(o.tel, VR.MSG.pan(o), o.email); m.close(); };
     const modo = pan.modo; pan = panVacio(); pan.modo = modo; renderPan();
   }
 
