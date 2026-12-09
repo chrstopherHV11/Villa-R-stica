@@ -144,6 +144,11 @@ const VR = (() => {
     if (c.tops.length) s += (c.milk !== 'none' && leche ? ' y ' : ' con ') + c.tops.map((t) => (by(C.toppings, t) ? by(C.toppings, t).name : t).toLowerCase()).join(' y ');
     return (withQty && c.qty > 1 ? c.qty + ' ' : '') + s;
   }
+  // ¿Tienen precio el café, la leche y los toppings elegidos? (en el servidor pueden estar sin precio)
+  function precioCompleto(c) {
+    const C = S.catalog, cafe = by(C.coffees, c.cafe), leche = by(C.milks, c.milk);
+    return !!cafe && cafe.price != null && (!leche || leche.price != null) && c.tops.every((t) => { const x = by(C.toppings, t); return !x || x.price != null; });
+  }
   // Congela nombre, descripción y precio al momento del pedido.
   function coffeeLine(c) {
     const cafe = by(S.catalog.coffees, c.cafe);
@@ -477,18 +482,19 @@ const VR = (() => {
     let sel = opts.initial ? clone(opts.initial) : blank();
     function render() {
       const C = S.catalog;
+      // price === null: todavía sin precio en Administración → no se puede vender.
       const chip = (attr, on, label, price, off) =>
-        `<button type="button" class="chip" ${attr} aria-pressed="${on}" ${off ? 'disabled' : ''}>${label}${off ? '<small>agotado</small>' : price ? `<small>+${money(price)}</small>` : ''}</button>`;
+        `<button type="button" class="chip" ${attr} aria-pressed="${on}" ${off || price === null ? 'disabled' : ''}>${label}${off ? '<small>agotado</small>' : price === null ? '<small>sin precio</small>' : price ? `<small>+${money(price)}</small>` : ''}</button>`;
       let h = `<div class="coffees">${C.coffees.map((c) => `
-        <button type="button" class="coffee" data-cafe="${c.id}" aria-pressed="${sel.cafe === c.id}" ${c.agotado ? 'disabled' : ''}>
-          ${cup(c.id)}<b>${esc(c.name)}</b><span>${c.agotado ? 'Agotado' : money(c.price)}</span></button>`).join('')}</div>`;
+        <button type="button" class="coffee" data-cafe="${c.id}" aria-pressed="${sel.cafe === c.id}" ${c.agotado || c.price == null ? 'disabled' : ''}>
+          ${cup(c.id)}<b>${esc(c.name)}</b><span>${c.agotado ? 'Agotado' : c.price == null ? 'Sin precio' : money(c.price)}</span></button>`).join('')}</div>`;
       if (sel.cafe) {
         h += `<div class="cfg">
           ${hasTemp(sel.cafe) ? `<div class="cfg-row"><span class="lbl">Temperatura</span><div class="chips">${chip('data-temp="hot"', sel.temp === 'hot', 'Caliente')}${chip('data-temp="cold"', sel.temp === 'cold', 'Frío')}</div></div>` : ''}
           <div class="cfg-row"><span class="lbl">Leche</span><div class="chips">${C.milks.filter((m) => m.id !== 'none' || allowsNoMilk(sel.cafe)).map((m) => chip(`data-milk="${m.id}"`, sel.milk === m.id, m.name, m.price, m.agotado)).join('')}</div></div>
           <div class="cfg-row"><span class="lbl">Toppings</span><div class="chips">${C.toppings.map((t) => chip(`data-top="${t.id}"`, sel.tops.includes(t.id), t.name, t.price, t.agotado)).join('')}</div></div>
           <div class="cfg-row add"><div class="stepper"><button type="button" data-q="-1" aria-label="Menos">−</button><output>${sel.qty}</output><button type="button" data-q="1" aria-label="Más">+</button></div>
-          <button type="button" class="btn" data-add>${opts.addLabel || 'Agregar'} · ${money(coffeeUnit(sel) * sel.qty)}</button></div>
+          <button type="button" class="btn" data-add ${precioCompleto(sel) ? '' : 'disabled'}>${precioCompleto(sel) ? `${opts.addLabel || 'Agregar'} · ${money(coffeeUnit(sel) * sel.qty)}` : 'Falta un precio en Administración'}</button></div>
         </div>`;
       }
       el.innerHTML = h;
@@ -504,7 +510,7 @@ const VR = (() => {
         if (allowsNoMilk(d.cafe) && !keep) sel.milk = 'none';
         if (sel.milk === 'none' && !allowsNoMilk(d.cafe)) sel.milk = 'entera';
         const m = by(S.catalog.milks, sel.milk);
-        if (m && m.agotado) { const alt = S.catalog.milks.find((x) => !x.agotado && (x.id !== 'none' || allowsNoMilk(d.cafe))); sel.milk = alt ? alt.id : sel.milk; }
+        if (m && (m.agotado || m.price == null)) { const alt = S.catalog.milks.find((x) => !x.agotado && x.price != null && (x.id !== 'none' || allowsNoMilk(d.cafe))); sel.milk = alt ? alt.id : sel.milk; }
         sel.tops = sel.tops.filter((t) => !by(S.catalog.toppings, t).agotado);
       } else if (d.temp) sel.temp = d.temp;
       else if (d.milk) sel.milk = d.milk;

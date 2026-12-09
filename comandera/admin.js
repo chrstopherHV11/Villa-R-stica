@@ -78,14 +78,18 @@
   function menu() {
     const C = VR.S.catalog;
     const sw = (grp, id, on) => `<button type="button" class="switch" role="switch" aria-checked="${!!on}" data-ag="${grp}:${id}" aria-label="Agotado"></button>`;
-    const precio = (grp, id, campo, v) => `<input type="number" min="0" step="1" inputmode="decimal" value="${v}" data-pr="${grp}:${id}:${campo}">`;
+    const precio = (grp, id, campo, v) => `<input type="number" min="0" step="1" inputmode="decimal" value="${v == null ? '' : v}" placeholder="Sin precio" data-pr="${grp}:${id}:${campo}">`;
+    // Lo que todavía no tiene precio no se puede vender (ni en la comandera ni en la página).
+    const faltan = [...C.coffees, ...C.milks.filter((m) => m.id !== 'none'), ...C.toppings].filter((x) => x.price == null).map((x) => x.name)
+      .concat(C.breads.filter((b) => b.pieza == null || b.docena == null).map((b) => b.name));
     const tablaSimple = (grp, rows, titulo, extra) => `<div class="card box"><h2>${titulo}</h2>
       <table class="tabla"><thead><tr><th>Nombre</th><th class="num">Precio${extra || ''}</th><th>Agotado</th></tr></thead><tbody>
       ${rows.map((r) => `<tr><td>${esc(r.name)}</td><td class="num">${grp === 'milks' && r.id === 'none' ? '—' : precio(grp, r.id, 'price', r.price)}</td><td>${grp === 'milks' && r.id === 'none' ? '' : sw(grp, r.id, r.agotado)}</td></tr>`).join('')}
       </tbody></table></div>`;
     $('vista').innerHTML = `
       <div class="ped-head"><h1>Menú y precios</h1></div>
-      <p class="hint" style="margin-top:-6px">Los cambios se guardan al instante y se ven en las dos tablets. Lo marcado como <b>agotado</b> no se puede pedir.</p>
+      <p class="hint" style="margin-top:-6px">${VR.online ? 'Los cambios se guardan en Supabase y llegan al instante a las tablets y a la página web.' : 'Los cambios se guardan al instante y se ven en las dos tablets.'} Lo marcado como <b>agotado</b> no se puede pedir.</p>
+      ${faltan.length ? `<p class="aviso">Sin precio (no se pueden vender todavía): ${faltan.map(esc).join(', ')}.</p>` : ''}
       <div class="grid2">
         ${tablaSimple('coffees', C.coffees, 'Cafés')}
         <div style="display:grid;gap:16px">${tablaSimple('milks', C.milks, 'Leches', ' extra')}${tablaSimple('toppings', C.toppings, 'Toppings', ' extra')}</div>
@@ -119,14 +123,19 @@
       const p = e.target.closest('[data-pr]');
       if (!p) return;
       const [g, id, campo] = p.dataset.pr.split(':');
+      const vacio = p.value.trim() === '';
       const n = parseFloat(p.value);
-      if (isNaN(n) || n < 0) { VR.toast('Precio no válido'); return; }
-      VR.by(VR.S.catalog[g], id)[campo] = n; VR.save(); VR.toast('Precio guardado');
+      if (!vacio && (isNaN(n) || n < 0)) { VR.toast('Precio no válido'); return; }
+      VR.by(VR.S.catalog[g], id)[campo] = vacio ? null : n; VR.save(); VR.toast(vacio ? 'Precio quitado' : 'Precio guardado');
+      menu();
     };
     $('nuevo-pan').onsubmit = (e) => {
       e.preventDefault();
       const name = $('np-n').value.trim();
-      VR.S.catalog.breads.push({ id: VR.uid(), name, pieza: +$('np-p').value, docena: +$('np-d').value, agotado: false });
+      // Clave legible (la usa la página web para relacionar el pan con su descripción y dibujo).
+      let clave = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || VR.uid();
+      while (VR.by(VR.S.catalog.breads, clave)) clave += '-2';
+      VR.S.catalog.breads.push({ id: clave, name, pieza: +$('np-p').value, docena: +$('np-d').value, agotado: false });
       VR.save(); menu(); VR.toast(`${name} agregado`);
     };
   }
@@ -177,9 +186,9 @@
           <p class="hint">Se crea la primera vez que se voltea la tablet al cliente y se cambia en la Comandera rápida, en <b>Ventas de hoy → Cambiar PIN de esta tablet</b>.</p></div>
         <div class="card box" style="display:grid;gap:12px;align-content:start"><h2>Datos de prueba</h2>
           <p class="hint">Borra todos los pedidos y ventas de este equipo y vuelve a los precios de ejemplo.</p>
-          <button class="btn danger" id="reset">Restablecer prototipo</button></div>
+          <button class="btn danger" id="reset" ${VR.online ? 'hidden' : ''}>Restablecer prototipo</button>${VR.online ? '<p class="hint">Desactivado: la comandera está conectada a Supabase.</p>' : ''}</div>
       </div>`;
-    $('reset').onclick = () => VR.confirmar('¿Borrar todos los pedidos, ventas y precios de este equipo?', 'Borrar todo', () => { VR.reset(); VR.toast('Prototipo restablecido'); render(); }, true);
+    if (!VR.online) $('reset').onclick = () => VR.confirmar('¿Borrar todos los pedidos, ventas y precios de este equipo?', 'Borrar todo', () => { VR.reset(); VR.toast('Prototipo restablecido'); render(); }, true);
   }
 
   VR.onChange(() => { if (dentro && tab !== 'menu') render(); });

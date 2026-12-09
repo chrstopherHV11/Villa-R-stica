@@ -209,3 +209,17 @@ Las tarjetas verdes se confundían con el fondo. Ahora el fondo sigue verde oliv
 - **La administración** se abre solo con la cuenta de administrador de Supabase. La contraseña "villa" existe únicamente en modo demostración.
 - **La portada (`index.html`)** muestra las claves de prueba solo en modo demostración.
 - **Sigue guardado por dispositivo:** el menú, los precios y los agotados que se editan en Administración. Pasarlos a Supabase es la migración 04, pendiente.
+
+## 18. Migración 04 · Catálogo y precios en Supabase
+
+- `supabase/04_catalogo.sql` (**sin ejecutar**; va después de la 03 y se puede volver a ejecutar):
+  - **Tabla `productos`** (llave tipo + clave): cafés, leches, toppings y panes, con precio (o pieza y docena en pan), agotado, activo y orden. Cualquiera la lee; solo el administrador la cambia. Tiene tiempo real.
+  - **Semilla:** panes con los precios de la app de pan; cafés, leches y toppings **sin precio**. "Sin leche" no es producto y siempre cuesta $0.
+  - **El servidor calcula los precios:** `crear_pedido_cafe` y `crear_pedido_pan` mantienen su firma, pero ignoran el total que manda el navegador. Calculan cada importe con `productos` (docena automática en pan) y rechazan lo agotado o fuera del menú ("Por hoy no hay leche de avena."). Si a un café le falta precio, su total queda en null.
+- **Comandera:**
+  - Lee el catálogo de `productos` y lo recibe en tiempo real.
+  - Lo que el administrador cambia en **Menú y precios** se guarda en Supabase y llega a las tablets y a la página.
+  - Quitar un pan lo marca como inactivo, para conservar el historial.
+  - Lo que no tiene precio no se puede vender, y Administración avisa qué falta.
+  - Sin la migración 04, sigue usando el catálogo guardado en el equipo.
+- **Pendiente en la página web:** leer precios, agotados, activo y orden de `productos` (js/catalogo.js, pedidos.html y cafe-app.js).

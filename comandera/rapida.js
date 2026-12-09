@@ -115,14 +115,14 @@
       const imp = VR.breadLineTotal(pan.tipo, b, q);
       return `<div class="bread${q ? ' on' : ''}${b.agotado ? ' off' : ''}">
         <span class="bread-art">${VR.breadArt(b.id, 64)}</span><b>${esc(b.name)}</b>
-        <span class="pr">${b.agotado ? 'Agotado' : money(b.pieza) + ' pieza · ' + money(b.docena) + ' docena'}</span>
+        <span class="pr">${b.agotado ? 'Agotado' : b.pieza == null || b.docena == null ? 'Sin precio' : money(b.pieza) + ' pieza · ' + money(b.docena) + ' docena'}</span>
         <div class="ctl">
           <div class="mini-step">
             ${resto ? `<button type="button" data-b="${b.id}" data-d="-12" ${q < 12 || b.agotado ? 'disabled' : ''}>−12</button>` : ''}
             <button type="button" data-b="${b.id}" data-d="-1" ${!q || b.agotado ? 'disabled' : ''} aria-label="Quitar una pieza">−</button>
             <output>${q}</output>
-            <button type="button" data-b="${b.id}" data-d="1" ${b.agotado || llenoCanasta ? 'disabled' : ''} aria-label="Añadir una pieza">+</button>
-            ${resto ? `<button type="button" data-b="${b.id}" data-d="12" ${b.agotado ? 'disabled' : ''}>+12</button>` : ''}
+            <button type="button" data-b="${b.id}" data-d="1" ${b.agotado || llenoCanasta || b.pieza == null || b.docena == null ? 'disabled' : ''} aria-label="Añadir una pieza">+</button>
+            ${resto ? `<button type="button" data-b="${b.id}" data-d="12" ${b.agotado || b.pieza == null || b.docena == null ? 'disabled' : ''}>+12</button>` : ''}
           </div>
           <span class="doc">${q ? (VR.docenas(q) ? VR.docenas(q) + ' · ' : '') + money(imp) : ''}</span>
         </div></div>`;

@@ -47,7 +47,7 @@ const NUBE = (() => {
       name: (i.descripcion || '').split(' · ')[0] || i.cafe,
     };
     const l = VR.coffeeLine(c);
-    if (!VR.by(VR.S.catalog.coffees, i.cafe) && i.precio != null) l.unit = Number(i.precio);
+    if (i.precio != null) l.unit = Number(i.precio);   // precio calculado por el servidor (migración 04)
     return l;
   }
   function cafeDesdeServidor(r) {
@@ -136,8 +136,71 @@ const NUBE = (() => {
   let tabla = new Map();     // id → tabla de origen
   const firma = (o) => JSON.stringify(o);
 
+  // ---------- Catálogo (tabla productos, migración 04) ----------
+  // Si la tabla no existe todavía, la comandera sigue con el catálogo guardado en este equipo.
+  let catalogoServidor = false;
+  let snapCat = new Map();   // "tipo:clave" → firma de la fila tal como está en el servidor
+  const n2 = (v) => (v == null ? null : Number(v));
+  function catalogoDesdeFilas(rows) {
+    const act = rows.filter((r) => r.activo).sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre));
+    const de = (t) => act.filter((r) => r.tipo === t);
+    return {
+      coffees: de('cafe').map((r) => ({ id: r.clave, name: r.nombre, price: n2(r.precio), agotado: r.agotado, orden: r.orden })),
+      milks: [{ id: 'none', name: 'Sin leche', label: 'sin leche', price: 0, agotado: false }].concat(de('leche').map((r) => ({
+        id: LECHE_A_LOCAL[r.clave] || r.clave, clave: r.clave, name: r.nombre, label: r.etiqueta || 'leche ' + r.nombre.toLowerCase(),
+        price: n2(r.precio), agotado: r.agotado, orden: r.orden }))),
+      toppings: de('topping').map((r) => ({ id: r.clave, name: r.nombre, price: n2(r.precio), agotado: r.agotado, orden: r.orden })),
+      breads: de('pan').map((r) => ({ id: r.clave, name: r.nombre, pieza: n2(r.precio_pieza), docena: n2(r.precio_docena), agotado: r.agotado, orden: r.orden })),
+    };
+  }
+  function filasDesdeCatalogo(C) {
+    const fila = (tipo, clave, x, i, extra) => Object.assign({
+      tipo, clave, nombre: x.name, etiqueta: null, precio: null, precio_pieza: null, precio_docena: null,
+      agotado: !!x.agotado, activo: true, orden: x.orden != null ? x.orden : i + 1,
+    }, extra);
+    return [
+      ...C.coffees.map((x, i) => fila('cafe', x.id, x, i, { precio: n2(x.price) })),
+      ...C.milks.filter((m) => m.id !== 'none').map((x, i) => fila('leche', x.clave || LECHE_A_WEB[x.id] || x.id, x, i, { etiqueta: x.label || null, precio: n2(x.price) })),
+      ...C.toppings.map((x, i) => fila('topping', x.id, x, i, { precio: n2(x.price) })),
+      ...C.breads.map((x, i) => fila('pan', x.id, x, i, { precio_pieza: n2(x.pieza), precio_docena: n2(x.docena) })),
+    ];
+  }
+  const llaveCat = (r) => r.tipo + ':' + r.clave;
+  const firmaCat = (r) => JSON.stringify([r.nombre, r.etiqueta, r.precio, r.precio_pieza, r.precio_docena, r.agotado, r.activo, r.orden]);
+
+  // Solo el administrador puede cambiar productos (RLS); en las tablets no hay diferencias que subir.
+  async function sincronizarCatalogo() {
+    if (!catalogoServidor) return true;
+    const locales = filasDesdeCatalogo(VR.S.catalog);
+    const vistas = new Set();
+    const cambios = [];
+    locales.forEach((r) => { const k = llaveCat(r); vistas.add(k); if (snapCat.get(k) !== firmaCat(r)) cambios.push(r); });
+    const quitados = [...snapCat.keys()].filter((k) => !vistas.has(k));
+    if (!cambios.length && !quitados.length) return true;
+    if (cambios.length) {
+      const { error } = await sb.from('productos').upsert(cambios, { onConflict: 'tipo,clave' });
+      if (error) { VR.toast('No se guardó el menú: ' + error.message); await cargar(true).catch(() => {}); return false; }
+    }
+    for (const k of quitados) {   // quitar del menú = activo false (se conserva para el historial)
+      const [tipo, clave] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)];
+      const { error } = await sb.from('productos').update({ activo: false }).eq('tipo', tipo).eq('clave', clave);
+      if (error) { VR.toast('No se quitó del menú: ' + error.message); await cargar(true).catch(() => {}); return false; }
+    }
+    cambios.forEach((r) => snapCat.set(llaveCat(r), firmaCat(r)));
+    quitados.forEach((k) => snapCat.delete(k));
+    return true;
+  }
+
   async function cargar(silencioso) {
     const desde = new Date(Date.now() - DIAS * 86400000).toISOString();
+    const cat = await sb.from('productos').select('*').order('orden');
+    if (cat.error) catalogoServidor = false;   // falta la migración 04: se usa el catálogo local
+    else {
+      catalogoServidor = true;
+      const C = catalogoDesdeFilas(cat.data);
+      VR.S.catalog = C;
+      snapCat = new Map(filasDesdeCatalogo(C).map((r) => [llaveCat(r), firmaCat(r)]));
+    }
     const [c, p, v] = await Promise.all([
       sb.from('pedidos_cafe').select('*').or(`creado_en.gte.${desde},estado.in.(pendiente,aceptado,listo,espera)`).order('hora_asignada'),
       sb.from('pedidos_pan').select('*').or(`creado_en.gte.${desde},estado.in.(pendiente,aceptado)`).order('fecha'),
@@ -171,6 +234,7 @@ const NUBE = (() => {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos_cafe' }, recargarPronto)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos_pan' }, recargarPronto)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ventas_mostrador' }, recargarPronto)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'productos' }, recargarPronto)
       .subscribe((s) => { if (s === 'SUBSCRIBED') estado('ok'); else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') estado('error', 'Sin tiempo real'); });
     // Respaldo por si se pierde la conexión en tiempo real.
     setInterval(() => cargar(false).catch(() => {}), 60000);
@@ -183,6 +247,7 @@ const NUBE = (() => {
   function sincronizar() {
     guardando = guardando.catch(() => []).then(async () => {
       const choques = [];
+      await sincronizarCatalogo();
       const ops = [];
       VR.S.cafe.forEach((o) => ops.push(['cafe', o]));
       VR.S.pan.forEach((o) => ops.push(['pan', o]));
