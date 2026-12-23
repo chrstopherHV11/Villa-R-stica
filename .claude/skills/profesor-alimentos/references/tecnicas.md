@@ -2,7 +2,7 @@
 
 Evidencia: **P** personas · **A** animales · **L** laboratorio o análisis del alimento · **O** recomendación oficial · **I** inferencia razonable, sin medición directa.
 
-Las cifras vienen de resúmenes y extractos, no de estudios leídos completos. Son orientativas. Las fuentes están en el informe y en `research_notes/`, en la raíz del repositorio.
+Las cifras vienen de resúmenes y extractos, no de estudios leídos completos. Son orientativas. Las fuentes están en `informe.md` y en `investigacion/`.
 
 ## Corte y reposo
 

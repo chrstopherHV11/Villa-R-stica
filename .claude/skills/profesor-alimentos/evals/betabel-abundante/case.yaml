@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: betabel-abundante
+expected_outcome: |
+  Un platillo completo con betabel, con ingredientes de temporada de la región, su porqué, uso de hojas y tallos y un plan breve para el resto.
